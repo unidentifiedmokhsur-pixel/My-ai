@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Chat</title>
+
+<style>
+*{box-sizing:border-box;}
+
+html,body{
+  margin:0;
+  height:100%;
+  font-family:system-ui;
+  background:#343541;
+}
+
+/* Layout */
+#main{
+  display:flex;
+  flex-direction:column;
+  height:100vh;
+}
+
+/* Header */
+#header{
+  padding:14px;
+  background:#444654;
+  color:white;
+  text-align:center;
+  font-weight:600;
+  position:relative;
+}
+
+#menuBtn{
+  position:absolute;
+  left:10px;
+  top:8px;
+  width:34px;
+  height:34px;
+  border-radius:50%;
+  background:#565869;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+}
+
+/* Sidebar */
+#sidebar{
+  position:fixed;
+  left:-260px;
+  top:0;
+  width:260px;
+  height:100%;
+  background:#202123;
+  color:white;
+  padding-top:60px;
+  transition:0.3s;
+  z-index:1000;
+}
+#sidebar.open{ left:0; }
+
+.sectionTitle{
+  padding:10px 14px;
+  font-size:12px;
+  color:#888;
+}
+
+.menuItem{
+  padding:12px 14px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  cursor:pointer;
+}
+.menuItem:hover{ background:#2a2b32; }
+
+.chatTitle{
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  max-width:170px;
+}
+
+.deleteBtn{
+  opacity:0;
+  cursor:pointer;
+}
+.menuItem:hover .deleteBtn{
+  opacity:1;
+}
+
+/* Chat */
+#chat{
+  flex:1;
+  overflow-y:auto;
+  padding:16px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+
+.msg{ display:flex; max-width:80%; }
+.user{ align-self:flex-end; }
+.bot{ align-self:flex-start; }
+
+.bubble{
+  padding:12px 16px;
+  border-radius:12px;
+  white-space:pre-wrap;
+}
+
+.user .bubble{ background:#40414f; color:#fff; }
+.bot .bubble{ background:#444654; color:#e6e6e6; }
+
+/* Input */
+#inputArea{
+  display:flex;
+  padding:10px;
+  background:#40414f;
+}
+
+input{
+  flex:1;
+  padding:12px;
+  border:none;
+  border-radius:8px;
+  outline:none;
+  background:#343541;
+  color:white;
+}
+
+button{
+  margin-left:8px;
+  padding:12px;
+  border:none;
+  border-radius:8px;
+  background:#565869;
+  color:white;
+}
+
+/* Typing */
+.typingDots{
+  display:flex;
+  gap:4px;
+}
+.typingDots span{
+  width:6px;
+  height:6px;
+  background:white;
+  border-radius:50%;
+  animation:blink 1s infinite;
+}
+.typingDots span:nth-child(2){animation-delay:0.2s;}
+.typingDots span:nth-child(3){animation-delay:0.4s;}
+
+@keyframes blink{
+  0%{opacity:0.2;}
+  50%{opacity:1;}
+  100%{opacity:0.2;}
+}
+
+/* About Page */
+#aboutPage{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:linear-gradient(135deg,#1f2230,#2c2f3a);
+  display:none;
+  overflow-y:auto;
+  padding:20px;
+  z-index:2000;
+}
+
+.aboutCard{
+  max-width:520px;
+  margin:60px auto;
+  background:#444654;
+  padding:30px;
+  border-radius:20px;
+  text-align:center;
+}
+
+.highlight{ color:#19c37d; }
+</style>
+</head>
+
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <div class="sectionTitle">PROJECT</div>
+  <div class="menuItem" onclick="newChat()">➕ New Project</div>
+
+  <div class="sectionTitle">HISTORY</div>
+  <div id="historyList"></div>
+
+  <div class="sectionTitle">MORE</div>
+  <div class="menuItem" onclick="openAbout()">ℹ️ About</div>
+</div>
+
+<!-- About -->
+<div id="aboutPage">
+  <div class="aboutCard">
+    <h2>Mokhsur AI</h2>
+    <p>I am <span class="highlight">Mokhsur Ahmed Barbhuiya</span>, a Class 9 student.</p>
+    <p>I built this AI with curiosity and interest in technology.</p>
+    <p>It helps with studies, coding and learning.</p>
+    <p><span class="highlight">This is just the beginning.</span></p>
+    <button onclick="closeAbout()">Back</button>
+  </div>
+</div>
+
+<!-- Main -->
+<div id="main">
+  <div id="header">
+    <div id="menuBtn" onclick="toggleMenu()">☰</div>
+    AI Chat
+  </div>
+
+  <div id="chat"></div>
+
+  <div id="inputArea">
+    <input id="msg" placeholder="Type message...">
+    <button onclick="send()">Send</button>
+  </div>
+</div>
+
+<script>
+let allChats = JSON.parse(localStorage.getItem("allChats")) || [];
+let currentChatIndex = 0;
+
+if(allChats.length === 0) allChats.push([]);
+
+let chatHistory = allChats[currentChatIndex];
+
+/* Sidebar */
+function toggleMenu(){
+  document.getElementById("sidebar").classList.toggle("open");
+}
+
+function openAbout(){
+  document.getElementById("aboutPage").style.display="block";
+}
+
+function closeAbout(){
+  document.getElementById("aboutPage").style.display="none";
+}
+
+/* Click outside to close sidebar */
+document.addEventListener("click", function(e){
+  const sidebar = document.getElementById("sidebar");
+  const menuBtn = document.getElementById("menuBtn");
+
+  if(
+    sidebar.classList.contains("open") &&
+    !sidebar.contains(e.target) &&
+    !menuBtn.contains(e.target)
+  ){
+    sidebar.classList.remove("open");
+  }
+});
+
+/* Chat */
+function createMsg(text,type){
+  const msg=document.createElement("div");
+  msg.className="msg "+type;
+
+  const bubble=document.createElement("div");
+  bubble.className="bubble";
+  bubble.textContent=text;
+
+  msg.appendChild(bubble);
+  return msg;
+}
+
+function render(){
+  const chat=document.getElementById("chat");
+  chat.innerHTML="";
+
+  chatHistory.forEach(m=>{
+    const role = m.role==="assistant"?"bot":"user";
+    chat.appendChild(createMsg(m.content,role));
+  });
+
+  chat.scrollTop=chat.scrollHeight;
+}
+
+/* Sidebar */
+function renderSidebar(){
+  const list=document.getElementById("historyList");
+  list.innerHTML="";
+
+  allChats.forEach((chat,index)=>{
+    const item=document.createElement("div");
+    item.className="menuItem";
+
+    const title=document.createElement("span");
+    title.className="chatTitle";
+    title.textContent=(chat.title || chat[0]?.content || "New Chat").substring(0,25);
+
+    const del=document.createElement("span");
+    del.className="deleteBtn";
+    del.textContent="🗑";
+
+    del.onclick=(e)=>{
+      e.stopPropagation();
+      deleteChat(index);
+    };
+
+    item.onclick=()=>{
+      currentChatIndex=index;
+      chatHistory=allChats[index];
+      render();
+      document.getElementById("sidebar").classList.remove("open");
+    };
+
+    item.appendChild(title);
+    item.appendChild(del);
+    list.appendChild(item);
+  });
+}
+
+function deleteChat(index){
+  if(!confirm("Delete this chat?")) return;
+
+  allChats.splice(index,1);
+
+  if(allChats.length===0){
+    allChats.push([]);
+  }
+
+  currentChatIndex=0;
+  chatHistory=allChats[0];
+
+  localStorage.setItem("allChats", JSON.stringify(allChats));
+
+  render();
+  renderSidebar();
+}
+
+/* New Chat FIXED */
+function newChat(){
+  const newChatData = [];
+
+  allChats.push(newChatData);
+  currentChatIndex = allChats.length - 1;
+  chatHistory = newChatData;
+
+  localStorage.setItem("allChats", JSON.stringify(allChats));
+
+  render();
+  renderSidebar();
+
+  document.getElementById("sidebar").classList.remove("open");
+}
+
+/* Send */
+async function send(){
+  const input=document.getElementById("msg");
+  const text=input.value.trim();
+  if(!text)return;
+
+  chatHistory.push({role:"user",content:text});
+  render();
+  input.value="";
+
+  const typing=document.createElement("div");
+  typing.className="msg bot";
+  typing.innerHTML='<div class="bubble"><div class="typingDots"><span></span><span></span><span></span></div></div>';
+  document.getElementById("chat").appendChild(typing);
+
+  try{
+    const res=await fetch("/chat",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({messages: chatHistory})
+    });
+
+    const data=await res.json();
+    typing.remove();
+
+    chatHistory.push({role:"assistant",content:data.reply});
+
+    if(!allChats[currentChatIndex].title){
+      allChats[currentChatIndex].title=text.substring(0,20);
+    }
+
+    allChats[currentChatIndex]=chatHistory;
+    localStorage.setItem("allChats", JSON.stringify(allChats));
+
+    render();
+    renderSidebar();
+
+  }catch{
+    typing.remove();
+  }
+}
+
+document.getElementById("msg").addEventListener("keydown",e=>{
+  if(e.key==="Enter") send();
+});
+
+render();
+renderSidebar();
+</script>
+
+</body>
+</html>
